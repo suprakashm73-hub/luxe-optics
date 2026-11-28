@@ -450,6 +450,19 @@ small { font-size: 10px; color: var(--muted); line-height: 1.5; }
 .admin-item form { margin: 0; }
 .admin-item button { border: 0; background: none; color: var(--danger); cursor: pointer; font-size: 12px; }
 
+/* Google Drive link warning in the product forms */
+.drive-warning { margin: 10px 0 8px; padding: 12px 14px; border: 1px solid var(--danger); border-left-width: 3px; border-radius: 2px; background: color-mix(in srgb, var(--danger) 8%, transparent); font-size: 12px; line-height: 1.6; text-transform: none; letter-spacing: normal; }
+.drive-warning strong { color: var(--danger); letter-spacing: 0.04em; }
+.drive-warning p { margin: 6px 0 10px; color: var(--ink-2); }
+.drive-fix { display: grid; gap: 4px; padding: 8px 0; border-top: 1px dashed var(--line); }
+.drive-fix code { font-size: 11px; word-break: break-all; padding: 4px 6px; border-radius: 2px; background: var(--bg-soft); }
+.drive-from { text-decoration: line-through; opacity: 0.7; }
+.drive-to { color: var(--ink); border: 1px solid var(--gold); }
+.drive-arrow { color: var(--muted); }
+.drive-actions { display: flex; gap: 8px; margin-top: 2px; }
+.drive-actions button { font-size: 11px; padding: 5px 10px; border: 1px solid var(--gold); background: none; color: var(--ink); cursor: pointer; border-radius: 2px; }
+.drive-actions button:hover { background: var(--gold); color: var(--bg); }
+
 /* drag-to-reorder product list */
 .reorder-bar { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding: 12px 0; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .reorder-bar b { color: var(--gold); }
