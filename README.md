@@ -418,6 +418,21 @@ Right now the site is full of *sample* glasses with *stock photos*. Your parents
 Open **`https://your-address/admin`** → **Products**.
 - **Delete** the sample glasses. ("Delete" hides them. It doesn't destroy any order history.)
 - **Add product** for each real pair: name, category (Optical or Sunglasses), price in ₹, colour, age group, frame size, description.
+- **Edit** any product later: click **Edit** under it, change what you need, **Save changes**.
+
+**Changing the order products appear in the shop**
+
+The shop shows products in the same order as the admin list. To put the bestseller first (or hide the questionable neon-green pair at the bottom):
+
+1. In **Products**, grab the **⠿** handle on the left of a product and drag it up or down. Mouse or finger, both work.
+   - Phone acting fussy? Use the **↑** and **↓** buttons next to each product instead. One step per tap.
+   - Long list? Drag near the top or bottom of the screen and the page scrolls along with you.
+2. A **Save order** button appears as soon as something moves. Press it. **Nothing changes in the shop until you do.** Dragging without saving is just rearranging furniture in your head.
+3. Changed your mind? **Undo** puts the list back the way it was (before saving).
+
+Good to know:
+- New products land at the **end** of the list. Drag them up if they deserve better.
+- The order is saved in a column called **`sort`** in the sheet's **Products** tab (0 = first). The site adds that column by itself the first time it needs it, so don't panic when it appears. You *can* type numbers there by hand, but dragging is much less error-prone.
 
 **About photos.** This shop doesn't upload files; you paste **links** to photos. (The original starter uploaded them as giant text blobs. See autopsy #6.) The easiest free way:
 1. Make a free account at **https://cloudinary.com**.
@@ -513,7 +528,8 @@ This part is for **your parents to read**. Print it, or send it to them. You may
 | See new orders | Go to the shop's address followed by **/admin**, log in, open **Orders** (newest first) |
 | Tell a customer their order has shipped | Orders → choose "Shipped" → type an optional message → **Save**. The customer sees it under **My orders**. |
 | Answer a return/exchange request | Orders → inside that order, pick a decision and write a reply → **Save reply** |
-| Add or remove glasses | `/admin` → **Products** |
+| Add, edit or remove glasses | `/admin` → **Products** |
+| Change the order glasses appear in the shop | `/admin` → **Products** → drag the **⠿** handle (or tap ↑ ↓) → **Save order** |
 | Change the phone number | `/admin` → **Helpline** |
 | Hide a frame quickly | Open the Google Sheet → **Products** tab → change `active` from `TRUE` to `FALSE` |
 | Fix a wrong price | In the sheet's **Products** tab, edit the price cell. It shows on the site within about 2 minutes. |
