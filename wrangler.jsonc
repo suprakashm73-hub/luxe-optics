@@ -25,7 +25,7 @@
 
 	// Data cache for USE_R2 = "0". Create it once: Cloudflare dashboard → Storage & databases →
 	// Workers KV → Create → name "luxe-optics-cache", then paste its ID here.
-	"kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }],
+	"kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "dca342bbccc84140b64b131934913fba" }],
 
 	// Data cache for USE_R2 = "1":
 	// "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "luxe-optics-opennext-cache" }],
@@ -33,7 +33,7 @@
 	// Tag cache, so admin edits show immediately. Create it once: Cloudflare dashboard →
 	// Storage & databases → D1 → Create → name "luxe-optics-tag-cache", then paste its ID here.
 	// The table inside is created automatically on deploy.
-	"d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "luxe-optics-tag-cache", "database_id": "REPLACE_WITH_D1_DATABASE_ID" }],
+	"d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "luxe-optics-tag-cache", "database_id": "56ea2afa-ec44-4638-901f-2a13b51ce8fb" }],
 
 	// Revalidation queue (Durable Object: free, nothing to create by hand).
 	"durable_objects": { "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }] },
