@@ -361,7 +361,10 @@ A browser window may pop up asking you to sign in to GitHub. Do it.
 ✅ Refresh the GitHub page: your files are there.
 
 > 🔒 **Your secrets did NOT get uploaded.** The project has a hidden "ignore list" (`.gitignore`) that blocks `.env.local` and the `.data` folder. The downloaded JSON key is safe only because you keep it **outside** the project folder (Part 4C), so never move it in.
-> To be sure, check that there is **no** `.env.local` in the GitHub file list. If there is, stop, don't continue, and ask a developer for help. Then rotate your secrets (Part 10).
+> To be sure, check that there is **no** `.env.local` in the GitHub file list. If there is, stop and fix it before anything else:
+> 1. On GitHub, click `.env.local` → the **⋯** menu (or trash-can icon) → **Delete file** → **Commit changes**.
+> 2. Treat every value that was in it as **leaked**, even after deleting (Git keeps history). Follow the "if a key or password ever leaks" item in Part 10: new Google key, new `SESSION_SECRET`, new `ADMIN_PASSWORD`.
+> 3. Put the new values only in your local `.env.local` and in the hosting dashboard. Never in a committed file.
 
 ---
 
@@ -445,96 +448,170 @@ Something broke after a deploy? **Deploys → pick the previous one → Publish 
 
 ## Part 7B — Or host it on Cloudflare instead (also free)
 
-**Why bother?** Netlify's free plan gives about 300 credits a month and every deploy eats 15. That's roughly 20 deploys before the shop politely stops updating until next month (ask us how we know). Cloudflare's free plan counts **build minutes** instead (3,000 a month), so you can deploy a few hundred times. Also, its dashboard looks like it was designed by adults.
+**Why bother?** Netlify's free plan gives about 300 credits a month and every deploy eats 15. That's roughly 20 deploys before the shop politely stops updating until next month (see 7.8, written from bitter experience). Cloudflare's free plan counts **build minutes** instead (3,000 a month), so you can deploy a few hundred times. Also, its dashboard looks like it was designed by adults.
 
-The same code runs on both. Cloudflare reads `wrangler.jsonc` and `open-next.config.ts`; Netlify ignores them. You can test Cloudflare while Netlify keeps serving the real shop.
+The same code runs on both. Cloudflare reads `wrangler.jsonc` and `open-next.config.ts`; Netlify ignores them. **Netlify keeps serving the real shop until the very last step**, so nothing here can break it: you're building a second copy next to it.
 
 > The fine print, honestly: Cloudflare's free plan gives each page about **10 ms of CPU time**. This shop renders a page in roughly 5–6 ms on a laptop, so it fits, but not with acres to spare. If pages ever fail with "exceeded CPU", the Workers Paid plan (from $5/month) lifts the limit. Commercial use on the free plan is allowed according to Cloudflare's community, but read their terms if it matters to you.
 
-**The whole move, in order** (details in the steps below):
+Everything below is done **in a web browser**. You don't need to install anything, open a terminal, or ask anyone. Budget about 45 minutes the first time. Menu names in the Cloudflare dashboard move around a little now and then. If a button isn't exactly where this says, use the search box at the top of the dashboard.
 
-- [ ] **7B.1** Create a free KV namespace and a free D1 database, and paste their two IDs into `wrangler.jsonc`.
-- [ ] **7B.2** Connect the GitHub repo in Cloudflare and change the three commands.
-- [ ] **7B.3** Add the five secrets (copy them from Netlify).
-- [ ] **7B.4** Deploy, then do a full test order on the `*.workers.dev` address.
-- [ ] **7B.8** Only if the test passed: move the real domain over. Keep Netlify around for a couple of weeks as a fallback.
+**The whole move, in order:**
 
-Until the last step, **Netlify keeps serving the real shop**. Nothing you do on Cloudflare can break it, because both read the same Google Sheet but only one has the shop's address.
+- [ ] **7B.1** Collect the five values the shop needs (from Netlify or the original files).
+- [ ] **7B.2** Make a free Cloudflare account.
+- [ ] **7B.3** Create two free storage boxes (KV + D1) and write down their IDs.
+- [ ] **7B.4** Put those two IDs into `wrangler.jsonc`, right on GitHub.
+- [ ] **7B.5** Connect the GitHub repo in Cloudflare, with the right commands.
+- [ ] **7B.6** Add the five values as secrets.
+- [ ] **7B.7** Deploy and run the 7-point test.
+- [ ] **7B.8** Only if the test passed: move the shop's address over.
 
-### 7B.1 Make two free storage boxes (one time, no card needed)
-The shop keeps a small cache so it doesn't ask Google Sheets for the product list on every visit. On Cloudflare that cache needs two boxes:
+---
 
-1. Cloudflare dashboard → **Storage & databases → Workers KV → Create** → name it `luxe-optics-cache` → copy its **ID**.
-2. **Storage & databases → D1 → Create** → name it `luxe-optics-tag-cache` → copy its **Database ID**. (The table inside is created automatically on the first deploy. Don't make one yourself.)
-3. Paste both IDs into `wrangler.jsonc`, replacing `REPLACE_WITH_KV_NAMESPACE_ID` and `REPLACE_WITH_D1_DATABASE_ID`. Commit and push.
+### 7B.1 Collect the five values (10 minutes)
+Open a plain text file (Notepad is fine) and collect these five. You'll paste them into Cloudflare in 7B.6. **Keep this file private and delete it when you're done.** It holds the keys to the shop.
 
-IDs aren't secrets, so they're fine in the code.
+| Name | Where to find it |
+|---|---|
+| `GOOGLE_SHEET_ID` | Open the shop's Google Sheet. The address looks like `docs.google.com/spreadsheets/d/`**`1AbC...xyz`**`/edit`. The bold part between `/d/` and `/edit` is the ID. |
+| `GOOGLE_SERVICE_ACCOUNT_EMAIL` | Netlify → the project → **Project configuration → Environment variables**. Or the robot's key file from Part 4C: the `client_email` line. It ends in `.iam.gserviceaccount.com`. |
+| `GOOGLE_PRIVATE_KEY` | Same places. In the key file it's the `private_key` line: everything between the quotes, starting `-----BEGIN PRIVATE KEY-----\n` and ending `-----END PRIVATE KEY-----\n`. Keep it on **one line** with the `\n` letters in it. Don't add quotes around it. |
+| `ADMIN_PASSWORD` | The password for `/admin`. Reuse the Netlify one, or pick a new strong one. |
+| `SESSION_SECRET` | A long random string. Use a **new** one; see below. |
 
-### 7B.2 Create the app
-**Workers & Pages → Create → Import a repository** → pick the GitHub repo. On the settings screen:
+**If Netlify won't show a value** (secret values are hidden after saving): use the original key file for the two Google values, and simply pick a new `ADMIN_PASSWORD`.
+
+**If the key file is lost too:** Google Cloud Console → **IAM & Admin → Service Accounts** → the shop's robot → **Keys → Add key → Create new key → JSON**. It downloads a fresh file with `client_email` and `private_key`. The robot's email stays the same, so the Sheet sharing from Part 4D still works.
+
+**Making a `SESSION_SECRET` with just a browser:** open any web page, press **F12**, click the **Console** tab, paste this line and press Enter:
+```
+crypto.randomUUID().replaceAll('-','') + crypto.randomUUID().replaceAll('-','')
+```
+It prints a 64-character jumble. Copy it **without** the quote marks around it. (If the console warns about pasting, type `allow pasting` first, as it tells you.)
+
+### 7B.2 Make a free Cloudflare account (3 minutes)
+Go to **https://dash.cloudflare.com/sign-up**, sign up, and confirm your email. You don't need a domain or a card. Skip any "add a site/domain" prompts; you can always come back to that.
+
+### 7B.3 Create two free storage boxes (5 minutes, no card)
+The shop keeps a small cache so it doesn't ask Google Sheets for the product list on every visit. On Cloudflare that cache lives in two boxes.
+
+**Box 1, KV (the cache itself):**
+1. Left menu: **Storage & databases → Workers KV** (sometimes just **KV**).
+2. **Create** (or **Create instance**). Name: `luxe-optics-cache`. **Create**.
+3. In the list, find `luxe-optics-cache` and copy its **ID**, a 32-character jumble of letters and digits. Paste it into your text file as `KV ID`.
+
+**Box 2, D1 (remembers what changed, so admin edits show up immediately):**
+1. Left menu: **Storage & databases → D1 SQL database**.
+2. **Create** (or **Create database**). Name: `luxe-optics-tag-cache`. Location: leave automatic. **Create**.
+3. On the database's page, copy the **Database ID**, which looks like `1a2b3c4d-1234-5678-9abc-def012345678`. Paste it into your text file as `D1 ID`.
+4. **Don't** create any tables. The first deploy does that by itself.
+
+These IDs aren't secrets. They're useless without access to your Cloudflare account, so they're fine to put in the code.
+
+### 7B.4 Put the two IDs into `wrangler.jsonc` (5 minutes, on GitHub)
+1. Open the repo on **github.com** and click the file **`wrangler.jsonc`**.
+2. Click the **pencil icon** ✏️ (top right of the file, "Edit this file").
+3. Find `REPLACE_WITH_KV_NAMESPACE_ID` and replace it with your **KV ID**. Keep the quotes around it:
+   ```
+   "kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "0f2ac74b498b48028cb68387c421e279" }],
+   ```
+4. Find `REPLACE_WITH_D1_DATABASE_ID` and replace it with your **D1 ID**, also inside the quotes:
+   ```
+   ... "database_id": "1a2b3c4d-1234-5678-9abc-def012345678" }],
+   ```
+5. Don't touch anything else. Keep every comma, quote and bracket exactly where it was.
+6. Click **Commit changes…** → message "Add Cloudflare storage IDs" → **Commit directly to the main branch** → **Commit changes**.
+
+(If Netlify is still connected, this commit triggers a Netlify build too. That's harmless, but it costs 15 Netlify credits, or just waits if Netlify is paused.)
+
+### 7B.5 Connect the repo in Cloudflare (5 minutes)
+1. Left menu: **Compute (Workers) → Workers & Pages → Create**.
+2. Choose **Import a repository** (or **Connect to Git**) → **GitHub** → allow Cloudflare to see the repo → pick it.
+3. On the settings screen, fill in **exactly**:
 
 | Field | Value |
 |---|---|
 | Project name | `luxe-optics` (must match `"name"` in `wrangler.jsonc`) |
+| Production branch | `main` |
 | Build command | `npx opennextjs-cloudflare build` |
 | Deploy command | `npx opennextjs-cloudflare deploy` |
-| Preview command | `npx opennextjs-cloudflare upload` |
-| Enable Preview builds | on (every branch gets its own test link, free) |
+| Preview command (non-production branch deploy command) | `npx opennextjs-cloudflare upload` |
+| Enable Preview builds | on (every other branch gets its own test link, free) |
+| Root directory / path | leave empty |
 
-The defaults it suggests (`npm run build`, `npx wrangler deploy`) are for plain Cloudflare apps, not Next.js. Change them.
+The defaults it suggests (`npm run build`, `npx wrangler deploy`) are for plain Cloudflare apps, not Next.js. **Replace them.**
 
-### 7B.3 Give it the secrets
-**Settings → Variables and Secrets → Add**, type **Secret**, the same five as Netlify in 7.3: `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` (one line with the `\n` letters, no quotes), `SESSION_SECRET`, `ADMIN_PASSWORD`. Add them **before** the first real test, or the site can't load products or log anyone in.
+4. Click **Deploy**. This first deploy will **fail or show errors on every page**, because the secrets aren't there yet. That's expected. It creates the project so you can add them.
 
-> Don't run `opennextjs-cloudflare deploy` from your own laptop: the build copies values from your local `.env` files into the uploaded site. Let Cloudflare build it from GitHub, where those files don't exist.
+> Want to use a different project name? Then change `"name"` **and** `"service"` in `wrangler.jsonc` to the same new name (7B.4 explains how to edit it).
 
-### 7B.4 Deploy and test
-Click **Deploy** (or push to `main`, or **Retry deployment** if the first one failed). Watch the build log. It takes a few minutes. You get an address like `https://luxe-optics.<account>.workers.dev`.
+### 7B.6 Add the five secrets (5 minutes)
+1. **Workers & Pages → luxe-optics → Settings → Variables and Secrets → Add**.
+2. For each of the five values from 7B.1: **Type: Secret** → **Variable name** exactly as written (capitals and underscores matter) → paste the **Value** → **Save / Deploy**.
 
-Test it the way a customer and the shop owner would. Every line matters:
+| Variable name | Value |
+|---|---|
+| `GOOGLE_SHEET_ID` | from 7B.1 |
+| `GOOGLE_SERVICE_ACCOUNT_EMAIL` | from 7B.1 |
+| `GOOGLE_PRIVATE_KEY` | from 7B.1: one line, with the `\n` letters, no quotes |
+| `ADMIN_PASSWORD` | from 7B.1 |
+| `SESSION_SECRET` | from 7B.1 |
+
+3. These go under the **Worker's** Variables and Secrets. **Not** under *Build → Variables*, which is a different list, used only while building.
+4. Don't add `USE_R2` here; it's already set inside `wrangler.jsonc`.
+
+Never put these five into a file in the repo, and never run `opennextjs-cloudflare deploy` from a laptop: a laptop build copies values from local `.env` files into the uploaded site. Building from GitHub, like here, never sees those files.
+
+### 7B.7 Deploy and run the 7-point test (10 minutes)
+1. **Workers & Pages → luxe-optics → Deployments** (or **Builds**) → **Retry deployment** / **Redeploy** on the latest one. You can also just commit any small change on GitHub.
+2. Open the build log and wait a few minutes. Good signs near the end: `OpenNext build complete`, `Successfully created D1 table`, `Deployed luxe-optics`.
+3. Your test address is shown on the project page: `https://luxe-optics.<your-account>.workers.dev`.
+
+Now test it the way a customer and the shop owner would. **Every line matters:**
 
 1. The home page shows the **real products** from the Sheet, with photos.
 2. Open a product page. Add to bag. Place a **test order** (cash on delivery).
-3. Open `/admin` on the workers.dev address and log in with the **Cloudflare** `ADMIN_PASSWORD`.
-4. Change the test order's status → check the **Orders** tab in the Sheet: it changed.
-5. **Edit** a product's price → open the shop in another tab: the new price shows **right away**. (This is the D1 tag cache doing its job.)
+3. Open `/admin` on the workers.dev address and log in with the `ADMIN_PASSWORD` you set in 7B.6.
+4. Change the test order's status → check the **Orders** tab in the Google Sheet: it changed.
+5. **Edit** a product's price → open the shop in another tab: the new price shows **right away**. (That's the D1 box doing its job.)
 6. Drag a product to a new position → **Save order** → the shop shows the new order.
 7. Change the price back, and cancel the test order.
 
-All seven worked? Cloudflare is ready. Anything failed? Check Part 11, and **don't** move the domain yet.
+All seven worked? Cloudflare is ready. Anything failed? Find the error in **Part 11** (there are Cloudflare rows at the bottom), fix it, and redeploy. **Don't** move the address yet.
 
-### 7B.5 Want R2 later? (`USE_R2`)
-KV is fine for this shop. If you later enable **R2** (Cloudflare asks for a card on file even for the free amount):
-1. Create an R2 bucket called `luxe-optics-opennext-cache`.
-2. In `wrangler.jsonc`, uncomment the `r2_buckets` block and change `"USE_R2": "0"` to `"1"`.
-3. Optional: also add `USE_R2` = `1` under **Settings → Build → Variables**, so the deploy-time cache warm-up goes to R2 too.
-4. Push. Switching back is the same in reverse. Nothing breaks either way; the cache just refills.
-
-### 7B.6 Running the Cloudflare version on your laptop
-`npm run cf:preview` builds it and runs it in Cloudflare's local simulator at `http://localhost:8787`. Windows works but OpenNext officially recommends WSL. Day-to-day work stays on `npm run dev`.
-
-Two harmless warnings you'll see there:
-- "OpenNext is not fully compatible with Windows". It worked fine for us. Use WSL if anything acts strange.
-- "You have defined bindings to the following internal Durable Objects… These will not work in local development". That's the revalidation queue. It works on the real Cloudflare.
-
-### 7B.7 Updating the site on Cloudflare
-- **Push to `main`** → Cloudflare builds and deploys it (a few minutes). Deploys aren't rationed like Netlify's, but each build uses some of the 3,000 free build minutes a month.
-- **Push to any other branch** → Cloudflare makes a **preview link** for it (because "Enable Preview builds" is on). Send that link to the shop owner, and merge into `main` once they're happy. This is the nicest way to work for a client: they see changes before customers do.
-- **Rolling back:** **Workers & Pages → luxe-optics → Deployments** → pick an earlier one → **Rollback**.
-- Products, prices and the helpline still change through the admin page or the Sheet, with no deploy at all.
-
-> While both hosts are connected, a push to `main` deploys to **both** Netlify and Cloudflare. That's fine. It just also spends Netlify credits until you disconnect Netlify (7B.8).
-
-### 7B.8 Moving the live shop over (only after 7B.4 passed)
-**If the shop only uses the free `…netlify.app` address:** customers know that address, so you can't just switch it. Either buy a real domain (7.7, and Cloudflare sells them at cost) and point it at Cloudflare, or tell customers the new `workers.dev` address.
+### 7B.8 Move the shop's address over (only after 7B.7 passed)
+**If the shop only has the free `…netlify.app` address:** customers know that address, and you can't point it somewhere else. Two options:
+- Buy a real domain (Cloudflare sells them at cost: **Domain Registration → Register Domains**) and attach it as below, or
+- just start sharing the `…workers.dev` address instead.
 
 **If the shop has its own domain** (like `luxeoptics.in`):
-1. Cloudflare: **Workers & Pages → luxe-optics → Settings → Domains & Routes → Add → Custom domain** → type the domain. Cloudflare explains what to change at the domain seller. Usually that's moving the domain's nameservers to Cloudflare, which is free.
-2. Wait until the domain opens the Cloudflare version. That can take from minutes up to a day. Do one more test order on the real domain.
-3. Keep the Netlify project **as it is for a couple of weeks**. It's your instant fallback: point the domain back and you're on Netlify again.
-4. When you're confident, stop Netlify from building on every push: Netlify → **Project configuration → Build & deploy → Stop builds**, or delete the project.
+1. Cloudflare: **Workers & Pages → luxe-optics → Settings → Domains & Routes → Add → Custom domain** → type the domain → follow the instructions. If the domain was bought elsewhere, Cloudflare first asks you to add it as a "site" and to change its **nameservers** at the seller (GoDaddy, Namecheap…) to the two Cloudflare ones it shows. That's free.
+2. Wait until the domain opens the Cloudflare version. It takes from minutes up to a day. Do one more test order on the real domain.
+3. Leave the Netlify project **as it is for a couple of weeks**. It's your instant fallback: point the domain back at Netlify and you're where you started.
+4. When you're confident, stop Netlify building on every push: Netlify → the project → **Project configuration → Build & deploy → Stop builds**. Or delete the Netlify project.
 
-Netlify's "Powered by Netlify" badge disappears automatically once the domain points at Cloudflare. Cloudflare doesn't add one.
+Netlify's "Powered by Netlify" badge disappears by itself once people reach the shop through Cloudflare. Cloudflare doesn't add one.
+
+---
+
+### 7B.9 Living with Cloudflare afterwards
+- **Changing products, prices, photos, order statuses, the helpline:** exactly as before, through `/admin` or the Google Sheet. No deploy needed.
+- **Changing the code:** commit to `main` (on GitHub or from a laptop) → Cloudflare builds and deploys it in a few minutes. It's not rationed like Netlify, but each build uses some of the 3,000 free build minutes a month.
+- **Trying a change safely first:** commit it to a **new branch** instead of `main` (GitHub's commit box offers "Create a new branch"). Cloudflare builds a separate **preview link** for that branch. Check it, then open a pull request on GitHub and **Merge** it into `main` to publish.
+- **Undoing a bad deploy:** **Workers & Pages → luxe-optics → Deployments** → pick the last good one → **Rollback**. Instant.
+- **Seeing errors from the live site:** **Workers & Pages → luxe-optics → Logs** (turn on "Workers Logs" if asked). The error text there is what you look up in Part 11.
+- **Checking usage:** the project's **Metrics** tab shows requests and CPU time. Free plan: 100,000 requests a day, about 10 ms of CPU per request.
+
+### 7B.10 Optional: switching the cache to R2 later (`USE_R2`)
+KV is fine for this shop; most people never need this. If you ever want R2 (Cloudflare asks for a card on file even for the free amount):
+1. **Storage & databases → R2 → Create bucket** → name `luxe-optics-opennext-cache`.
+2. Edit `wrangler.jsonc` on GitHub (as in 7B.4): delete the `// ` in front of the `"r2_buckets"` line, and change `"USE_R2": "0"` to `"USE_R2": "1"`.
+3. Optional: also add `USE_R2` = `1` under **Settings → Build → Variables**, so the cache warm-up during deploys goes to R2 too.
+4. Commit. Switching back is the same in reverse. Nothing breaks either way; the cache simply refills.
+
+### 7B.11 Optional: running the Cloudflare version on a laptop
+Only if you work on the code locally (Parts 1–3): `npm run cf:preview` builds it and runs it in Cloudflare's simulator at `http://localhost:8787`. It needs Google values in `.env.local` like `npm run dev` does. Windows works, but OpenNext officially recommends WSL. Two harmless warnings appear: "not fully compatible with Windows" and "internal Durable Objects… will not work in local development". Day-to-day work stays on `npm run dev`.
 
 ---
 
@@ -641,7 +718,15 @@ Nobody writing this guide knew the real business, so the site assumes **home del
 > A website that promises things the shop doesn't do is worse than no website. Customers remember.
 
 ### 8.4 Change the words on the home page
-Headlines like "See the world in a new light" are in `app/page.tsx`. Change them to whatever fits the shop. A developer or AI assistant can do this in two minutes.
+Headlines like "See the world in a new light" are in `app/page.tsx`. You can change them right on GitHub, without installing anything:
+
+1. On github.com, open `app/page.tsx` → pencil icon ✏️.
+2. Press **Ctrl+F** and find the sentence you want to change, e.g. `See the world`.
+3. Change **only the words between the tags**. In `<h1>See the world<br />in a <em>new light.</em></h1>`, you'd edit `See the world`, `in a` and `new light.`, but leave `<h1>`, `<br />`, `<em>` and friends exactly as they are. Same for `<p>…</p>` lines.
+4. **Commit changes** → "Update home page text". The host rebuilds it in a few minutes (on Netlify this uses a deploy; see 7.8).
+5. If the site then shows an error: GitHub → the file → **History** → the commit before yours → copy its version back. Or roll back in the hosting dashboard (7.8 / 7B.9).
+
+Other easy text spots: the trust strip ("Thoughtful design", "Free shipping"…) and the "Questions? We're all ears" section are in the same file.
 
 ---
 
@@ -688,7 +773,7 @@ Only the people who run the shop. It's not a family-WhatsApp-group kind of secre
 - [ ] The Google Sheet is shared **only** with the robot and people you trust.
 - [ ] The GitHub repo is **Private**.
 - [ ] Nobody outside the shop knows the admin password.
-- [ ] If a key or password ever leaks: **(1)** in Google Cloud → the robot → Keys → delete the old key and create a new one, **(2)** change `ADMIN_PASSWORD` and `SESSION_SECRET` in Netlify, **(3)** trigger a redeploy (**Deploys → Trigger deploy**).
+- [ ] If a key or password ever leaks: **(1)** in Google Cloud → the robot → Keys → delete the old key and create a new one, **(2)** change `GOOGLE_PRIVATE_KEY` (the new key), `ADMIN_PASSWORD` and `SESSION_SECRET` wherever the shop is hosted: Netlify (**Project configuration → Environment variables**) and/or Cloudflare (**Workers & Pages → luxe-optics → Settings → Variables and Secrets**), and in your local `.env.local`, **(3)** redeploy (Netlify: **Deploys → Trigger deploy**; Cloudflare: **Deployments → Redeploy**). Changing `SESSION_SECRET` logs everyone out, which is the point.
 
 ---
 
@@ -714,14 +799,19 @@ Only the people who run the shop. It's not a family-WhatsApp-group kind of secre
 | `git push` asks for a password and fails | GitHub no longer accepts passwords in the terminal | Use the browser sign-in popup, or install **GitHub Desktop** (https://desktop.github.com) and push from there |
 | Netlify says "site not available / paused" | Free monthly usage was used up | Wait for next month or upgrade; check usage in Netlify's dashboard |
 | Netlify banner **"running on operational credits"**, new changes never appear | This month's deploy credits are used up; the shop still works | Part 7.8. Fix urgent content in the Sheet; **Trigger deploy** after the reset |
-| Cloudflare deploy fails mentioning **`REPLACE_WITH_KV_NAMESPACE_ID`** / **`REPLACE_WITH_D1_DATABASE_ID`** or "namespace not found" | The KV/D1 IDs weren't filled in | Part 7B.1, then push |
+| Cloudflare deploy fails mentioning **`REPLACE_WITH_KV_NAMESPACE_ID`** / **`REPLACE_WITH_D1_DATABASE_ID`** or "namespace not found" | The KV/D1 IDs weren't filled in | Part 7B.3 + 7B.4, then redeploy |
 | Cloudflare deploy fails: **name** doesn't match / service binding error | Project name in Cloudflare ≠ `"name"` in `wrangler.jsonc` | Make both `luxe-optics` (or change both to the same new name, including `"service"`) |
-| Cloudflare build says **`next: not found`** or uses `npm run build` / `wrangler deploy` | Default commands weren't changed | Part 7B.2: use the `opennextjs-cloudflare` commands |
+| Cloudflare build says **`next: not found`** or uses `npm run build` / `wrangler deploy` | Default commands weren't changed | Part 7B.5: Settings → Build → change the commands, then redeploy |
 | Cloudflare site shows **"Error 1102" / "exceeded CPU"** | A page needed more than the free 10 ms of CPU | Refresh once (cold starts are slower). If it keeps happening, move to Workers Paid ($5/month) |
 | Cloudflare site works but **`GOOGLE_SHEET_ID is not set`** | Secrets were added to the wrong place, or before a redeploy | **Settings → Variables and Secrets** on the *Worker* (not Build variables), then redeploy |
 | Edited a product in admin on Cloudflare, but the shop shows the old price | The D1 tag cache isn't connected | Check the D1 ID in `wrangler.jsonc` and that the deploy log says "Successfully created D1 table" |
 
-Still stuck? Copy the **exact error text** (not a photo of the screen) and ask a developer or an AI assistant. The exact words matter; "it's broken" helps nobody, including you.
+Still stuck? Work through it in this order. It solves nearly everything:
+1. **Get the exact error text** (not a photo of the screen): the build log (Netlify **Deploys** / Cloudflare **Deployments**), the live site's logs (Netlify **Logs → Functions** / Cloudflare **Logs**), or the terminal.
+2. **Search this table** for a key phrase from it (Ctrl+F on this page).
+3. **Undo the last change**: roll back to the last working deploy (7.8 / 7B.9). The shop works again while you figure it out.
+4. **Search the web** for the exact error text in quotes, plus "Next.js", "Netlify" or "Cloudflare Workers". Someone has almost always hit it before.
+5. Still nothing? Paste the exact text into an AI assistant or a forum post. The exact words matter; "it's broken" helps nobody, including you.
 
 ---
 
@@ -765,7 +855,7 @@ app/globals.css      design tokens; light/dark themes via <html data-theme>
 - Catalog/ratings/helpline reads are cached for 120 s (Sheets read quota ≈ 60/min); admin writes bust the cache immediately.
 - Known limits: per-instance in-memory login throttling (use a WAF/edge limit for real abuse protection); read-then-update row writes (two admins editing the same order at once can overwrite each other); product images are URLs only.
 - Verified: unit tests (`npm test`), `next build`, and the Cloudflare build/runtime in the local workerd simulator (pages, KV pre-fill, D1 table creation; the Sheets driver signing and reaching Google's real token endpoint).
-- Not yet verified: the fetch-based Sheets driver against a **live** sheet, and a real Cloudflare deploy. Do the 7B.4 test order before trusting either.
+- Not yet verified: the fetch-based Sheets driver against a **live** sheet, and a real Cloudflare deploy. Do the 7B.7 test before trusting either.
 - The original prototype (Express-less Node server + JSON file DB) lives only in git history (the first commit).
 
 ## Removing the "Powered by Netlify" badge
