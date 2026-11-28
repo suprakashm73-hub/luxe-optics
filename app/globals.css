@@ -219,7 +219,20 @@ em { font-style: italic; color: var(--em); }
   font-size: 9px; letter-spacing: 0.14em; line-height: 1.6; font-weight: 600; transform: rotate(-9deg); animation: float 5s ease-in-out infinite;
   box-shadow: var(--shadow-md);
 }
-.art-sticker b { font-size: 20px; }
+.art-sticker b { font-size: 20px; display: inline-block; animation: spin 14s linear infinite; }
+
+/* hero glints: tiny four-point stars that twinkle one or two at a time */
+.sparkles { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.sparkle {
+  position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; fill: #fffaf0; opacity: 0;
+  filter: drop-shadow(0 0 4px rgba(255, 236, 190, 0.95)) drop-shadow(0 0 10px rgba(200, 169, 106, 0.6));
+  animation: twinkle 6s ease-in-out infinite;
+}
+.sparkle:nth-child(1) { left: 40%; top: 47%; animation-delay: 0.6s; }
+.sparkle:nth-child(2) { left: 25%; top: 45%; width: 12px; height: 12px; margin: -6px 0 0 -6px; animation-delay: 2.1s; }
+.sparkle:nth-child(3) { left: 55%; top: 43%; width: 20px; height: 20px; margin: -10px 0 0 -10px; animation-delay: 3.4s; }
+.sparkle:nth-child(4) { left: 63%; top: 51%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; animation-delay: 4.5s; }
+.sparkle:nth-child(5) { left: 81%; top: 47%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; animation-delay: 1.4s; animation-duration: 7.5s; }
 .art-caption { position: absolute; z-index: 2; bottom: 22px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 9px; letter-spacing: 0.24em; white-space: nowrap; text-shadow: 0 1px 8px rgba(0,0,0,.5); }
 .hero-copy > * { animation: rise 0.9s var(--ease) both; }
 .hero-copy > *:nth-child(2) { animation-delay: 0.08s; } .hero-copy > *:nth-child(3) { animation-delay: 0.16s; }
@@ -430,6 +443,12 @@ small { font-size: 10px; color: var(--muted); line-height: 1.5; }
 @keyframes reveal { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
 @keyframes float { 0%, 100% { transform: rotate(-9deg) translateY(0); } 50% { transform: rotate(-5deg) translateY(-8px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+  8% { opacity: 1; transform: scale(1) rotate(45deg); }
+  18% { opacity: 0; transform: scale(0.3) rotate(90deg); }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
