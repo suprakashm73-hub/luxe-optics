@@ -544,3 +544,17 @@ app/globals.css      design tokens; light/dark themes via <html data-theme>
 - Known limits: per-instance in-memory login throttling (use a WAF/edge limit for real abuse protection); read-then-update row writes (two admins editing the same order at once can overwrite each other); product images are URLs only.
 - Not yet verified: running on Netlify specifically (Next.js is auto-detected there, but do one live test order after deploying), and the Sheets driver against a live sheet.
 - The original prototype (Express-less Node server + JSON file DB) lives only in git history (the first commit).
+
+## Removing the "Powered by Netlify" badge
+
+Down in the bottom-right corner there's a little floating **"Powered by Netlify"** badge. It's like a free-sample sticker that won't peel off. Don't go hunting for it in the code, because **it isn't there**. Netlify slaps it on by itself, so no amount of editing files in this folder will remove it. (Yes, I checked. Yes, it's annoying.)
+
+Go to the Netlify dashboard and try these, in this order:
+
+1. **Site configuration → Deploy → Deploy previews**: if you see the Netlify Drawer or "collaborator tools", switch them off. That's the usual culprit.
+2. **Site configuration → Build & deploy → Post processing**: if something is being "injected" into your pages, switch it off. Nobody invited it.
+3. **Site configuration → General**: hunt for anything called "Netlify branding" or "badge". What you see here depends on your plan. Some stickers only come off if you pay for the premium peel.
+
+Then comes the part everybody forgets: **Deploys → Trigger deploy**, wait a couple of minutes, and hard-refresh the site with **Ctrl+Shift+R**. Your browser loves showing you the old page, like a relative who still talks about last year's cricket match.
+
+Still there after all that? Check Netlify's current docs or ask their support about your plan. Their settings move around more than furniture at a wedding.
