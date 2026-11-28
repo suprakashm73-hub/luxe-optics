@@ -404,10 +404,42 @@ You can rename that address: **Project configuration → Change project name** (
 
 ### 7.6 Updating the site later
 When the *code* changes: `git add .` → `git commit -m "what changed"` → `git push`. Netlify notices and re-publishes within minutes.
-(Changing **products or the helpline** needs none of this; use the admin page.)
+(Changing **products or the helpline** needs none of this; use the admin page or the Google Sheet. Those changes show up without any deploy.)
+
+**Every push to `main` is a deploy, and deploys are rationed** (see 7.8). So: commit as often as you like, but **push once** when a batch of changes is finished and checked on `localhost`.
+
+Pushes that only touch the README, other `.md` files, `tests/`, `vitest.config.mts` or `.env.example` are skipped automatically by `netlify.toml` and cost nothing. A manual **Trigger deploy** always builds.
 
 ### 7.7 Optional: a real domain (costs money, not free)
 Addresses like `luxeoptics.in` cost roughly ₹600–1,000 a year at a domain seller (GoDaddy, Namecheap, Cloudflare…). Buy it there, then in Netlify: **Domain management → Add a domain** and follow the prompts. The HTTPS padlock is added free.
+
+### 7.8 Netlify's deploy limit (read this before pushing ten times in one afternoon)
+Netlify's free plan runs on **credits**: 300 a month, hard limit, no top-up.
+
+| Thing | Credits |
+|---|---|
+| A successful production deploy (a push to `main`) | **15** |
+| Visitors | 2 per 10,000 requests, 20 per GB served |
+| Server work (checkout, admin, Google Sheet calls) | 10 per GB-hour |
+| Failed deploys, rollbacks, deploy previews, branch deploys | free |
+
+So, in practice, **about 20 deploys a month**, fewer if the shop is busy.
+
+When the normal credits run out, Netlify shows a red banner: **"…is now running on operational credits"**. That means:
+- ✅ The shop **stays online**. Customers can browse and order, and the admin works.
+- ❌ **New deploys are paused** until the next billing cycle (or an upgrade). Pushes pile up quietly.
+- If even the operational credits run out, every site on the account shows **"Site not available"** until the cycle resets.
+
+What to do when it happens:
+1. Don't panic, and don't keep pushing. The shop is fine.
+2. Urgent content fix (a price, a broken photo)? Edit the **Google Sheet** directly. It shows on the site within ~2 minutes, no deploy needed.
+3. Find the reset date: **Team settings → Billing / Usage**.
+4. On reset day: **Deploys → Trigger deploy → Deploy site**. One deploy publishes everything pushed in the meantime.
+5. Or upgrade (Personal is about $9/month). That's the shop owner's call, not the developer's.
+
+Something broke after a deploy? **Deploys → pick the previous one → Publish deploy** rolls back instantly, and rollbacks are free.
+
+> Running out often? That's the main reason Part 7B exists.
 
 ---
 
@@ -418,6 +450,16 @@ Addresses like `luxeoptics.in` cost roughly ₹600–1,000 a year at a domain se
 The same code runs on both. Cloudflare reads `wrangler.jsonc` and `open-next.config.ts`; Netlify ignores them. You can test Cloudflare while Netlify keeps serving the real shop.
 
 > The fine print, honestly: Cloudflare's free plan gives each page about **10 ms of CPU time**. This shop renders a page in roughly 5–6 ms on a laptop, so it fits, but not with acres to spare. If pages ever fail with "exceeded CPU", the Workers Paid plan (from $5/month) lifts the limit. Commercial use on the free plan is allowed according to Cloudflare's community, but read their terms if it matters to you.
+
+**The whole move, in order** (details in the steps below):
+
+- [ ] **7B.1** Create a free KV namespace and a free D1 database, and paste their two IDs into `wrangler.jsonc`.
+- [ ] **7B.2** Connect the GitHub repo in Cloudflare and change the three commands.
+- [ ] **7B.3** Add the five secrets (copy them from Netlify).
+- [ ] **7B.4** Deploy, then do a full test order on the `*.workers.dev` address.
+- [ ] **7B.8** Only if the test passed: move the real domain over. Keep Netlify around for a couple of weeks as a fallback.
+
+Until the last step, **Netlify keeps serving the real shop**. Nothing you do on Cloudflare can break it, because both read the same Google Sheet but only one has the shop's address.
 
 ### 7B.1 Make two free storage boxes (one time, no card needed)
 The shop keeps a small cache so it doesn't ask Google Sheets for the product list on every visit. On Cloudflare that cache needs two boxes:
@@ -447,7 +489,19 @@ The defaults it suggests (`npm run build`, `npx wrangler deploy`) are for plain 
 > Don't run `opennextjs-cloudflare deploy` from your own laptop: the build copies values from your local `.env` files into the uploaded site. Let Cloudflare build it from GitHub, where those files don't exist.
 
 ### 7B.4 Deploy and test
-Push to `main` (or click **Retry deployment**). You get an address like `https://luxe-optics.<account>.workers.dev`. Do the same test as 7.5: place an order, change its status in `/admin`, check the Sheet. Only when that works should you point the real domain at Cloudflare.
+Click **Deploy** (or push to `main`, or **Retry deployment** if the first one failed). Watch the build log. It takes a few minutes. You get an address like `https://luxe-optics.<account>.workers.dev`.
+
+Test it the way a customer and the shop owner would. Every line matters:
+
+1. The home page shows the **real products** from the Sheet, with photos.
+2. Open a product page. Add to bag. Place a **test order** (cash on delivery).
+3. Open `/admin` on the workers.dev address and log in with the **Cloudflare** `ADMIN_PASSWORD`.
+4. Change the test order's status → check the **Orders** tab in the Sheet: it changed.
+5. **Edit** a product's price → open the shop in another tab: the new price shows **right away**. (This is the D1 tag cache doing its job.)
+6. Drag a product to a new position → **Save order** → the shop shows the new order.
+7. Change the price back, and cancel the test order.
+
+All seven worked? Cloudflare is ready. Anything failed? Check Part 11, and **don't** move the domain yet.
 
 ### 7B.5 Want R2 later? (`USE_R2`)
 KV is fine for this shop. If you later enable **R2** (Cloudflare asks for a card on file even for the free amount):
@@ -458,6 +512,29 @@ KV is fine for this shop. If you later enable **R2** (Cloudflare asks for a card
 
 ### 7B.6 Running the Cloudflare version on your laptop
 `npm run cf:preview` builds it and runs it in Cloudflare's local simulator at `http://localhost:8787`. Windows works but OpenNext officially recommends WSL. Day-to-day work stays on `npm run dev`.
+
+Two harmless warnings you'll see there:
+- "OpenNext is not fully compatible with Windows". It worked fine for us. Use WSL if anything acts strange.
+- "You have defined bindings to the following internal Durable Objects… These will not work in local development". That's the revalidation queue. It works on the real Cloudflare.
+
+### 7B.7 Updating the site on Cloudflare
+- **Push to `main`** → Cloudflare builds and deploys it (a few minutes). Deploys aren't rationed like Netlify's, but each build uses some of the 3,000 free build minutes a month.
+- **Push to any other branch** → Cloudflare makes a **preview link** for it (because "Enable Preview builds" is on). Send that link to the shop owner, and merge into `main` once they're happy. This is the nicest way to work for a client: they see changes before customers do.
+- **Rolling back:** **Workers & Pages → luxe-optics → Deployments** → pick an earlier one → **Rollback**.
+- Products, prices and the helpline still change through the admin page or the Sheet, with no deploy at all.
+
+> While both hosts are connected, a push to `main` deploys to **both** Netlify and Cloudflare. That's fine. It just also spends Netlify credits until you disconnect Netlify (7B.8).
+
+### 7B.8 Moving the live shop over (only after 7B.4 passed)
+**If the shop only uses the free `…netlify.app` address:** customers know that address, so you can't just switch it. Either buy a real domain (7.7, and Cloudflare sells them at cost) and point it at Cloudflare, or tell customers the new `workers.dev` address.
+
+**If the shop has its own domain** (like `luxeoptics.in`):
+1. Cloudflare: **Workers & Pages → luxe-optics → Settings → Domains & Routes → Add → Custom domain** → type the domain. Cloudflare explains what to change at the domain seller. Usually that's moving the domain's nameservers to Cloudflare, which is free.
+2. Wait until the domain opens the Cloudflare version. That can take from minutes up to a day. Do one more test order on the real domain.
+3. Keep the Netlify project **as it is for a couple of weeks**. It's your instant fallback: point the domain back and you're on Netlify again.
+4. When you're confident, stop Netlify from building on every push: Netlify → **Project configuration → Build & deploy → Stop builds**, or delete the project.
+
+Netlify's "Powered by Netlify" badge disappears automatically once the domain points at Cloudflare. Cloudflare doesn't add one.
 
 ---
 
@@ -624,6 +701,10 @@ Only the people who run the shop. It's not a family-WhatsApp-group kind of secre
 | Error says **`The caller does not have permission`** or **403** | The sheet isn't shared with the robot | Part 4D: share the sheet with the robot email as **Editor** |
 | Error says **`Google Sheets API has not been used … or it is disabled`** | The API is off | Part 4B-4: enable **Google Sheets API** in the same Cloud project |
 | Error mentions **`invalid_grant`**, **`DECODER`** or **`PEM`** | Private key pasted wrongly | Re-copy the full `private_key`, one line, with `\n` letters, quotes around it in `.env.local` (no quotes in Netlify) |
+| **`Google auth failed (400): Invalid grant: account not found`** | Wrong `GOOGLE_SERVICE_ACCOUNT_EMAIL`, or the robot was deleted | Re-copy `client_email` from the robot's key file (Part 4C) |
+| **`Google auth failed (400): Invalid JWT Signature`** | `GOOGLE_PRIVATE_KEY` doesn't belong to that robot, or was cut short | Re-copy the whole `private_key` from the same key file as the email |
+| **`Google Sheets GET failed (403)`** | The sheet isn't shared with the robot | Part 4D: share the sheet with the robot email as **Editor** |
+| **`Google Sheets GET failed (404)`** | Wrong Sheet ID | Re-copy the part between `/d/` and `/edit` |
 | Error says **`Requested entity was not found`** / 404 | Wrong Sheet ID | Re-copy the part between `/d/` and `/edit` |
 | Site shows "Application error" / 500 online | A variable is missing or wrong in Netlify | **Project configuration → Environment variables**: are all 5 there? Then **Deploys → Trigger deploy** |
 | `GOOGLE_SHEET_ID is not set` online | Variable missing in Netlify | Add it (Part 7.3) and redeploy |
@@ -632,6 +713,13 @@ Only the people who run the shop. It's not a family-WhatsApp-group kind of secre
 | I edited the sheet but the website didn't change | The site remembers data for up to 2 minutes | Wait 2 minutes, refresh |
 | `git push` asks for a password and fails | GitHub no longer accepts passwords in the terminal | Use the browser sign-in popup, or install **GitHub Desktop** (https://desktop.github.com) and push from there |
 | Netlify says "site not available / paused" | Free monthly usage was used up | Wait for next month or upgrade; check usage in Netlify's dashboard |
+| Netlify banner **"running on operational credits"**, new changes never appear | This month's deploy credits are used up; the shop still works | Part 7.8. Fix urgent content in the Sheet; **Trigger deploy** after the reset |
+| Cloudflare deploy fails mentioning **`REPLACE_WITH_KV_NAMESPACE_ID`** / **`REPLACE_WITH_D1_DATABASE_ID`** or "namespace not found" | The KV/D1 IDs weren't filled in | Part 7B.1, then push |
+| Cloudflare deploy fails: **name** doesn't match / service binding error | Project name in Cloudflare ≠ `"name"` in `wrangler.jsonc` | Make both `luxe-optics` (or change both to the same new name, including `"service"`) |
+| Cloudflare build says **`next: not found`** or uses `npm run build` / `wrangler deploy` | Default commands weren't changed | Part 7B.2: use the `opennextjs-cloudflare` commands |
+| Cloudflare site shows **"Error 1102" / "exceeded CPU"** | A page needed more than the free 10 ms of CPU | Refresh once (cold starts are slower). If it keeps happening, move to Workers Paid ($5/month) |
+| Cloudflare site works but **`GOOGLE_SHEET_ID is not set`** | Secrets were added to the wrong place, or before a redeploy | **Settings → Variables and Secrets** on the *Worker* (not Build variables), then redeploy |
+| Edited a product in admin on Cloudflare, but the shop shows the old price | The D1 tag cache isn't connected | Check the D1 ID in `wrangler.jsonc` and that the deploy log says "Successfully created D1 table" |
 
 Still stuck? Copy the **exact error text** (not a photo of the screen) and ask a developer or an AI assistant. The exact words matter; "it's broken" helps nobody, including you.
 
@@ -653,7 +741,13 @@ Still stuck? Copy the **exact error text** (not a photo of the screen) and ask a
 app/                 routes: / , /product/[id] , /account , /checkout , /admin/*
 app/actions/         server actions (customer.ts, admin.ts): all writes, validation, auth checks
 components/          client components (cart, forms, shop filters, theme toggle)
-lib/db/              driver interface; sheets.ts (production); local.ts (dev-only JSON file)
+lib/db/              driver interface; sheets.ts (production, Sheets REST API via fetch + jose); local.ts (dev-only JSON file)
+lib/drive.ts         spots Google Drive image links in admin forms, suggests lh3.googleusercontent.com links
+components/admin-product-list.tsx   drag/↑↓ product reordering (pointer events, works on touch)
+netlify.toml         skips Netlify builds for docs/test-only pushes
+wrangler.jsonc       Cloudflare Worker config (KV, D1, DO queue, USE_R2 var)
+open-next.config.ts  OpenNext cache setup (KV or R2 data cache, D1 tag cache, DO queue)
+tests/               vitest: validation, repo, reorder, image mapping, Drive warning, Sheets driver
 lib/repo.ts          all reads/writes + caching (unstable_cache, tags busted via updateTag)
 lib/auth.ts          signed httpOnly cookie sessions (jose), scrypt hashing, failed-login throttling
 lib/validation.ts    zod schemas for every input
@@ -661,13 +755,17 @@ scripts/setup-sheet.mjs   creates tabs/headers, seeds sample data (idempotent)
 app/globals.css      design tokens; light/dark themes via <html data-theme>
 ```
 
-- Stack: Next.js 16 (App Router), React 19, TypeScript, zod, jose, `@googleapis/sheets`.
-- Scripts: `npm run dev | build | start | typecheck | setup:sheet`.
+- Stack: Next.js 16 (App Router), React 19, TypeScript, zod, jose. The app talks to Google Sheets through its REST API with `fetch` (no Google SDK), so the same code runs on Node and on Cloudflare Workers. `@googleapis/sheets` is only used by `scripts/setup-sheet.mjs`.
+- Hosting: Netlify (auto-detected Next.js) or Cloudflare Workers via `@opennextjs/cloudflare`. See Parts 7 and 7B.
+- Scripts: `npm run dev | build | start | typecheck | test | setup:sheet | cf:build | cf:preview | cf:deploy | cf-typegen`.
+- Products have a `sort` column (admin drag-to-reorder); the Sheets driver appends any schema column missing from an existing sheet's header row.
+- `GOOGLE_PRIVATE_KEY` may contain literal `\n` sequences and/or wrapping quotes; `normalizePrivateKey` handles both.
 - Without `GOOGLE_SHEET_ID`, **dev** uses `.data/store.json`; **production refuses to boot** without Sheets configured.
 - Prices are always taken from the catalog server-side at checkout. Cells are written with `valueInputOption: RAW` (no formula injection). Products are soft-deleted (`active=FALSE`).
 - Catalog/ratings/helpline reads are cached for 120 s (Sheets read quota ≈ 60/min); admin writes bust the cache immediately.
 - Known limits: per-instance in-memory login throttling (use a WAF/edge limit for real abuse protection); read-then-update row writes (two admins editing the same order at once can overwrite each other); product images are URLs only.
-- Not yet verified: running on Netlify specifically (Next.js is auto-detected there, but do one live test order after deploying), and the Sheets driver against a live sheet.
+- Verified: unit tests (`npm test`), `next build`, and the Cloudflare build/runtime in the local workerd simulator (pages, KV pre-fill, D1 table creation; the Sheets driver signing and reaching Google's real token endpoint).
+- Not yet verified: the fetch-based Sheets driver against a **live** sheet, and a real Cloudflare deploy. Do the 7B.4 test order before trusting either.
 - The original prototype (Express-less Node server + JSON file DB) lives only in git history (the first commit).
 
 ## Removing the "Powered by Netlify" badge
