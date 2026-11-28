@@ -21,6 +21,7 @@ Follow the Parts in order. Each step says **what to do**, **why**, and **how to 
 - [Part 5 — Connect the shop to the sheet](#part-5--connect-the-shop-to-the-sheet)
 - [Part 6 — Put the code on GitHub](#part-6--put-the-code-on-github)
 - [Part 7 — Put it on the internet for free (Netlify)](#part-7--put-the-shop-on-the-internet-for-free-netlify)
+- [Part 7B — Or host it on Cloudflare instead](#part-7b--or-host-it-on-cloudflare-instead-also-free)
 - [Part 8 — Make it your parents' shop](#part-8--make-it-your-parents-shop-do-this-before-telling-anyone)
 - [Part 9 — Handing it over to your parents](#part-9--handing-it-over-to-your-parents)
 - [Part 10 — Safety checklist](#part-10--safety-checklist-read-this)
@@ -407,6 +408,56 @@ When the *code* changes: `git add .` → `git commit -m "what changed"` → `git
 
 ### 7.7 Optional: a real domain (costs money, not free)
 Addresses like `luxeoptics.in` cost roughly ₹600–1,000 a year at a domain seller (GoDaddy, Namecheap, Cloudflare…). Buy it there, then in Netlify: **Domain management → Add a domain** and follow the prompts. The HTTPS padlock is added free.
+
+---
+
+## Part 7B — Or host it on Cloudflare instead (also free)
+
+**Why bother?** Netlify's free plan gives about 300 credits a month and every deploy eats 15. That's roughly 20 deploys before the shop politely stops updating until next month (ask us how we know). Cloudflare's free plan counts **build minutes** instead (3,000 a month), so you can deploy a few hundred times. Also, its dashboard looks like it was designed by adults.
+
+The same code runs on both. Cloudflare reads `wrangler.jsonc` and `open-next.config.ts`; Netlify ignores them. You can test Cloudflare while Netlify keeps serving the real shop.
+
+> The fine print, honestly: Cloudflare's free plan gives each page about **10 ms of CPU time**. This shop renders a page in roughly 5–6 ms on a laptop, so it fits, but not with acres to spare. If pages ever fail with "exceeded CPU", the Workers Paid plan (from $5/month) lifts the limit. Commercial use on the free plan is allowed according to Cloudflare's community, but read their terms if it matters to you.
+
+### 7B.1 Make two free storage boxes (one time, no card needed)
+The shop keeps a small cache so it doesn't ask Google Sheets for the product list on every visit. On Cloudflare that cache needs two boxes:
+
+1. Cloudflare dashboard → **Storage & databases → Workers KV → Create** → name it `luxe-optics-cache` → copy its **ID**.
+2. **Storage & databases → D1 → Create** → name it `luxe-optics-tag-cache` → copy its **Database ID**. (The table inside is created automatically on the first deploy. Don't make one yourself.)
+3. Paste both IDs into `wrangler.jsonc`, replacing `REPLACE_WITH_KV_NAMESPACE_ID` and `REPLACE_WITH_D1_DATABASE_ID`. Commit and push.
+
+IDs aren't secrets, so they're fine in the code.
+
+### 7B.2 Create the app
+**Workers & Pages → Create → Import a repository** → pick the GitHub repo. On the settings screen:
+
+| Field | Value |
+|---|---|
+| Project name | `luxe-optics` (must match `"name"` in `wrangler.jsonc`) |
+| Build command | `npx opennextjs-cloudflare build` |
+| Deploy command | `npx opennextjs-cloudflare deploy` |
+| Preview command | `npx opennextjs-cloudflare upload` |
+| Enable Preview builds | on (every branch gets its own test link, free) |
+
+The defaults it suggests (`npm run build`, `npx wrangler deploy`) are for plain Cloudflare apps, not Next.js. Change them.
+
+### 7B.3 Give it the secrets
+**Settings → Variables and Secrets → Add**, type **Secret**, the same five as Netlify in 7.3: `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` (one line with the `\n` letters, no quotes), `SESSION_SECRET`, `ADMIN_PASSWORD`. Add them **before** the first real test, or the site can't load products or log anyone in.
+
+> Don't run `opennextjs-cloudflare deploy` from your own laptop: the build copies values from your local `.env` files into the uploaded site. Let Cloudflare build it from GitHub, where those files don't exist.
+
+### 7B.4 Deploy and test
+Push to `main` (or click **Retry deployment**). You get an address like `https://luxe-optics.<account>.workers.dev`. Do the same test as 7.5: place an order, change its status in `/admin`, check the Sheet. Only when that works should you point the real domain at Cloudflare.
+
+### 7B.5 Want R2 later? (`USE_R2`)
+KV is fine for this shop. If you later enable **R2** (Cloudflare asks for a card on file even for the free amount):
+1. Create an R2 bucket called `luxe-optics-opennext-cache`.
+2. In `wrangler.jsonc`, uncomment the `r2_buckets` block and change `"USE_R2": "0"` to `"1"`.
+3. Optional: also add `USE_R2` = `1` under **Settings → Build → Variables**, so the deploy-time cache warm-up goes to R2 too.
+4. Push. Switching back is the same in reverse. Nothing breaks either way; the cache just refills.
+
+### 7B.6 Running the Cloudflare version on your laptop
+`npm run cf:preview` builds it and runs it in Cloudflare's local simulator at `http://localhost:8787`. Windows works but OpenNext officially recommends WSL. Day-to-day work stays on `npm run dev`.
 
 ---
 

@@ -1,0 +1,41 @@
+// Cloudflare Workers config, used by `opennextjs-cloudflare deploy`. Netlify ignores this file.
+// See README → "Hosting on Cloudflare".
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"main": ".open-next/worker.js",
+	// Must match the Worker/app name in the Cloudflare dashboard.
+	"name": "luxe-optics",
+	"compatibility_date": "2026-11-01",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	// Keep variables set in the dashboard when deploying (secrets are always kept).
+	"keep_vars": true,
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"services": [
+		// Self-reference; "service" must equal "name" above.
+		{ "binding": "WORKER_SELF_REFERENCE", "service": "luxe-optics" }
+	],
+
+	// Cache storage switch, read by open-next.config.ts when the site runs.
+	//   "0" -> Workers KV (free, no card). Needs the KV namespace id below.
+	//   "1" -> R2. Enable R2 on the account, uncomment the r2_buckets block, then set "1".
+	"vars": { "USE_R2": "0" },
+
+	// Data cache for USE_R2 = "0". Create it once: Cloudflare dashboard → Storage & databases →
+	// Workers KV → Create → name "luxe-optics-cache", then paste its ID here.
+	"kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }],
+
+	// Data cache for USE_R2 = "1":
+	// "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "luxe-optics-opennext-cache" }],
+
+	// Tag cache, so admin edits show immediately. Create it once: Cloudflare dashboard →
+	// Storage & databases → D1 → Create → name "luxe-optics-tag-cache", then paste its ID here.
+	// The table inside is created automatically on deploy.
+	"d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "luxe-optics-tag-cache", "database_id": "REPLACE_WITH_D1_DATABASE_ID" }],
+
+	// Revalidation queue (Durable Object: free, nothing to create by hand).
+	"durable_objects": { "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }] },
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }]
+}
