@@ -42,7 +42,7 @@ export function ProductForm() {
       <label>
         Image URLs (one per line, up to 5)
         <textarea name="images" required placeholder={'https://...\nhttps://...'} />
-        <small>Host photos anywhere public (Cloudinary, Imgur, Google Drive “anyone with link” direct URL, your CDN). The first is the cover image.</small>
+        <small>Use direct image links, ideally from Cloudinary (res.cloudinary.com/…/image/upload/…). Google Drive share/preview links won’t show. Test: open the link in a new tab — you should see only the picture. The first is the cover image.</small>
       </label>
       <label>Description<textarea name="desc" maxLength={600} /></label>
       <Msg s={s} />

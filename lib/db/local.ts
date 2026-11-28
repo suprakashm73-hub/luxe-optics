@@ -49,5 +49,18 @@ export function createLocalDriver(): Driver {
       write(data);
       return true;
     },
+    async updateMany(tab, keyCol, patches) {
+      const data = read();
+      let n = 0;
+      for (const r of data[tab]) {
+        const patch = patches[r[keyCol]];
+        if (patch) {
+          Object.assign(r, patch);
+          n++;
+        }
+      }
+      if (n) write(data);
+      return n;
+    },
   };
 }

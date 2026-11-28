@@ -24,10 +24,20 @@ const toProduct = (r: Row): Product => ({
 
 const isActive = (r: Row) => r.active.toUpperCase() !== 'FALSE';
 
+/** Admin-chosen position; products never reordered (blank sort) go after the rest, in sheet order. */
+const rank = (r: Row) => {
+  const n = r.sort === undefined || r.sort === '' ? NaN : Number(r.sort);
+  return Number.isFinite(n) ? n : Infinity;
+};
+
 export const getProducts = unstable_cache(
   async (): Promise<Product[]> => {
     const rows = await (await getDriver()).list('Products');
-    return rows.filter((r) => r.id && isActive(r)).map(toProduct);
+    return rows
+      .filter((r) => r.id && isActive(r))
+      .map((r, i) => ({ r, i }))
+      .sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i)
+      .map(({ r }) => toProduct(r));
   },
   ['products'],
   { tags: ['products'], revalidate: CATALOG_TTL },
@@ -68,6 +78,12 @@ export async function updateProduct(id: string, p: Omit<Product, 'id'>) {
     frameSize: p.frameSize,
     images: p.images.join('|'),
   });
+}
+
+/** Save the shop order: `ids[0]` shows first. Ids not given keep their old position value. */
+export async function reorderProducts(ids: string[]) {
+  const patches = Object.fromEntries(ids.map((id, i) => [id, { sort: String(i) }]));
+  return (await getDriver()).updateMany('Products', 'id', patches);
 }
 
 /** Soft delete: keeps the row so past orders stay traceable. */

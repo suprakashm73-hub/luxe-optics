@@ -1,5 +1,5 @@
 {
-  "Products": ["id", "name", "type", "price", "color", "badge", "desc", "ageGroup", "frameSize", "images", "active", "createdAt"],
+  "Products": ["id", "name", "type", "price", "color", "badge", "desc", "ageGroup", "frameSize", "images", "active", "createdAt", "sort"],
   "Users": ["mobile", "salt", "hash", "createdAt"],
   "Orders": ["id", "accountMobile", "name", "phone", "pincode", "address", "payment", "paymentStatus", "status", "statusMessage", "items", "total", "createdAt", "serviceType", "serviceMessage", "serviceStatus", "serviceReply"],
   "Ratings": ["key", "productId", "mobile", "stars", "createdAt"],

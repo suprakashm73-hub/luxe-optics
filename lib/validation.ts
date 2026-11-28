@@ -52,7 +52,13 @@ export const productSchema = z.object({
     .pipe(z.array(httpUrl).min(1, 'Add at least one image URL.').max(5, 'Use at most 5 images.')),
 });
 
-export const orderUpdateSchema = z.object({
+export const reorderSchema = z
+  .array(z.string().min(1).max(40))
+  .min(1)
+  .max(1000)
+  .refine((ids) => new Set(ids).size === ids.length, 'Each product can appear only once.');
+
+export const orderUpdateSchema =z.object({
   id: z.string().min(1),
   status: z.enum(ORDER_STATUSES),
   message: z.string().trim().max(500).default(''),

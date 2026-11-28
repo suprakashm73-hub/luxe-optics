@@ -22,7 +22,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
           <img src="https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=1400&q=85" alt="Sunglasses resting in warm sunlight" />
           {/* Light glints over the frame: bridge, lens rims, hinge. Positions are tuned to this photo. */}
           <div className="sparkles" aria-hidden>
-            {[0, 1, 2, 3, 4].map((n) => (
+            {[0, 1, 2, 3, 4, 5].map((n) => (
               <svg key={n} className="sparkle" viewBox="0 0 24 24">
                 <path d="M12 0C12.6 7.4 16.6 11.4 24 12C16.6 12.6 12.6 16.6 12 24C11.4 16.6 7.4 12.6 0 12C7.4 11.4 11.4 7.4 12 0Z" />
               </svg>

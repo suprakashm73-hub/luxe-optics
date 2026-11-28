@@ -22,13 +22,23 @@ export function createSheetsDriver(): Driver {
   /** Returns header row + data rows (with their 1-based sheet row numbers). */
   async function load(tab: TabName) {
     const res = await api.spreadsheets.values.get({ spreadsheetId, range: tab });
-    const [header = HEADERS[tab], ...rest] = res.data.values ?? [];
+    const [first, ...rest] = res.data.values ?? [];
+    let header = (first ?? HEADERS[tab]).map(String);
+    // Sheets made before a column was added to schema.json lack that header; add it at the end
+    // so existing columns keep their positions and writes to the new column aren't dropped.
+    const missing = HEADERS[tab].filter((h) => !header.includes(h));
+    if (first && missing.length) {
+      header = [...header, ...missing];
+      await api.spreadsheets.values.update({ spreadsheetId, range: `${tab}!A1`, valueInputOption: 'RAW', requestBody: { values: [header] } });
+    }
     const rows = rest.map((cells, i) => ({
       n: i + 2,
       row: Object.fromEntries(header.map((h, c) => [h, String(cells[c] ?? '')])) as Row,
     }));
-    return { header: header.map(String), rows };
+    return { header, rows };
   }
+
+  const rowRange = (tab: TabName, header: string[], n: number) => `${tab}!A${n}:${colLetter(header.length - 1)}${n}`;
 
   const toCells = (header: string[], row: Row) => header.map((h) => row[h] ?? '');
 
@@ -54,11 +64,21 @@ export function createSheetsDriver(): Driver {
       if (!hit) return false;
       await api.spreadsheets.values.update({
         spreadsheetId,
-        range: `${tab}!A${hit.n}:${colLetter(header.length - 1)}${hit.n}`,
+        range: rowRange(tab, header, hit.n),
         valueInputOption: 'RAW',
         requestBody: { values: [toCells(header, { ...hit.row, ...patch })] },
       });
       return true;
+    },
+
+    async updateMany(tab, keyCol, patches) {
+      const { header, rows } = await load(tab);
+      const data = rows
+        .filter((r) => patches[r.row[keyCol]])
+        .map((r) => ({ range: rowRange(tab, header, r.n), values: [toCells(header, { ...r.row, ...patches[r.row[keyCol]] })] }));
+      if (data.length)
+        await api.spreadsheets.values.batchUpdate({ spreadsheetId, requestBody: { valueInputOption: 'RAW', data } });
+      return data.length;
     },
   };
 }

@@ -3,8 +3,8 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath, updateTag } from 'next/cache';
 import { adminPasswordMatches, endSession, getSession, startSession, throttle } from '@/lib/auth';
-import { answerService, archiveProduct, createProduct, setHelpline, updateOrderStatus, updateProduct } from '@/lib/repo';
-import { firstError, helplineSchema, orderUpdateSchema, productSchema, serviceAnswerSchema } from '@/lib/validation';
+import { answerService, archiveProduct, createProduct, reorderProducts, setHelpline, updateOrderStatus, updateProduct } from '@/lib/repo';
+import { firstError, helplineSchema, orderUpdateSchema, productSchema, reorderSchema, serviceAnswerSchema } from '@/lib/validation';
 import type { FormState } from './customer';
 
 async function assertAdmin() {
@@ -48,6 +48,16 @@ export async function editProduct(_: FormState, fd: FormData): Promise<FormState
   updateTag('products');
   revalidatePath('/admin/products');
   return { ok: 'Product updated.' };
+}
+
+export async function saveProductOrder(ids: string[]): Promise<FormState> {
+  await assertAdmin();
+  const parsed = reorderSchema.safeParse(ids);
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  await reorderProducts(parsed.data);
+  updateTag('products');
+  revalidatePath('/admin/products');
+  return { ok: 'Order saved. The shop now shows products in this order.' };
 }
 
 export async function deleteProduct(fd: FormData) {

@@ -12,6 +12,8 @@ export interface Driver {
   append(tab: TabName, row: Row): Promise<void>;
   /** Merge `patch` into the first row whose `keyCol` equals `key`. Returns false when no row matched. */
   update(tab: TabName, keyCol: string, key: string, patch: Row): Promise<boolean>;
+  /** Apply many patches in one go, keyed by `keyCol` value. Unknown keys are skipped. Returns how many rows changed. */
+  updateMany(tab: TabName, keyCol: string, patches: Record<string, Row>): Promise<number>;
 }
 
 let driver: Driver | undefined;
