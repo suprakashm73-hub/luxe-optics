@@ -427,6 +427,64 @@ Open **`https://your-address/admin`** → **Products**.
 
 > Tip: links from Google Drive, WhatsApp or Instagram usually **won't work**. They aren't direct image links. A good test: paste the link alone in a browser tab. If you see *only the picture*, it works.
 
+**"But why won't my Google Drive link work?!"** (a true story)
+
+Someone pasted this into the admin form:
+
+```
+https://drive.google.com/file/d/1ROk...Qwg/preview
+```
+
+The shop showed a broken little picture icon and the words "Muth material eyewear", like a museum label next to an empty frame.
+
+The reason: that link isn't a photo. It's a **whole web page** with Google's toolbar, buttons, scripts and a viewer, and the photo sits somewhere in the middle of it. The shop shows product photos with an `<img>` tag, and an `<img>` tag is a simple creature. It wants an image file (JPG, PNG, WebP) and nothing else. Hand it an entire web page and it just stares at you.
+
+The admin form didn't stop it because it only checks that the link starts with `https://`. It has no idea what's on the other end. It's a bouncer who checks the ticket, not the face.
+
+Cloudinary links like `https://res.cloudinary.com/.../image/upload/.../photo.jpg` work because they send back **just the picture**, no wrapping paper.
+
+Drive *can* give you a bare image through a different link (`https://lh3.googleusercontent.com/d/<file-id>`), but only if the file is shared as "Anyone with the link". Even then, Google may decide your shop is pulling its images too often and quietly stop sending them, usually right when a customer is looking. So: **use Cloudinary**, and let Drive keep doing what it's good at, which is storing your old school projects.
+
+The one-second test, again, because it really is that simple: paste the link into a new browser tab.
+- **Only the picture on a plain background?** It'll work.
+- **A website around the picture** (toolbars, a "Download" button, someone's profile icon)? It won't.
+
+**How to make a link that actually works**
+
+*Option A: Cloudinary (recommended, the grown-up choice)*
+
+1. Sign in at **https://cloudinary.com** and open **Media Library**.
+2. Upload the photo.
+3. Hover over it and click the **copy URL** (link) icon, or open the photo and copy its URL.
+4. You get `https://res.cloudinary.com/<your-cloud>/image/upload/v.../photo.jpg`. Paste it into the admin form. Done.
+
+Bonus trick: Cloudinary can shrink photos for you so the shop loads faster. Add `f_auto,q_auto,w_1000/` right after `/upload/`:
+
+```
+https://res.cloudinary.com/lech6wki/image/upload/f_auto,q_auto,w_1000/v1795854711/Unknown.jpg
+```
+
+Same photo, a fraction of the size. Customers on slow mobile data will thank you, silently, by not leaving.
+
+*Option B: Google Drive (fine for testing, risky for the real shop)*
+
+1. In Google Drive, right-click the photo → **Share** → under "General access" pick **Anyone with the link** (Viewer) → **Done**. Skip this and the image stays private. The shop can't show what it isn't allowed to see.
+2. Right-click the photo again → **Share → Copy link**. You get something like:
+   ```
+   https://drive.google.com/file/d/1ROkM8T74gogk1tlY05IDQFmN8JOQGQwg/view?usp=sharing
+   ```
+3. Copy the **file ID**, the jumble between `/d/` and the next `/`:
+   ```
+   1ROkM8T74gogk1tlY05IDQFmN8JOQGQwg
+   ```
+4. Put the ID at the end of this address:
+   ```
+   https://lh3.googleusercontent.com/d/1ROkM8T74gogk1tlY05IDQFmN8JOQGQwg
+   ```
+5. Do the new-tab test. Only the picture? Paste it into the admin form.
+
+Remember: Google may throttle these links whenever it likes, with no warning. Treat Drive images like a borrowed umbrella. Handy today, but don't count on it for the whole monsoon.
+
 ### 8.2 Put in the shop's real phone number
 Admin → **Helpline** → type the number → Save. Customers see it in the "Questions?" section. Don't leave it as the sample number, or some unlucky stranger gets all your parents' customer calls.
 
