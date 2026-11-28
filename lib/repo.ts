@@ -56,6 +56,20 @@ export async function createProduct(p: Omit<Product, 'id'>) {
   return id;
 }
 
+export async function updateProduct(id: string, p: Omit<Product, 'id'>) {
+  return (await getDriver()).update('Products', 'id', id, {
+    name: p.name,
+    type: p.type,
+    price: String(p.price),
+    color: p.color,
+    badge: p.badge,
+    desc: p.desc,
+    ageGroup: p.ageGroup,
+    frameSize: p.frameSize,
+    images: p.images.join('|'),
+  });
+}
+
 /** Soft delete: keeps the row so past orders stay traceable. */
 export async function archiveProduct(id: string) {
   return (await getDriver()).update('Products', 'id', id, { active: 'FALSE' });

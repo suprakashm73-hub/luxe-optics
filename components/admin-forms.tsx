@@ -2,9 +2,9 @@
 
 import { useEffect, useRef } from 'react';
 import { useFormAction } from './use-form-action';
-import { addProduct, adminLogin, answerRequest, saveHelpline, updateOrder } from '@/app/actions/admin';
+import { addProduct, adminLogin, answerRequest, editProduct, saveHelpline, updateOrder } from '@/app/actions/admin';
 import { AGE_GROUPS, FRAME_SIZES, ORDER_STATUSES, PRODUCT_TYPES, REQUEST_STATUSES } from '@/lib/types';
-import type { Order } from '@/lib/types';
+import type { Order, Product } from '@/lib/types';
 
 const Msg = ({ s }: { s?: { error?: string; ok?: string } }) => (
   <>
@@ -47,6 +47,26 @@ export function ProductForm() {
       <label>Description<textarea name="desc" maxLength={600} /></label>
       <Msg s={s} />
       <button className="button dark" disabled={pending}>{pending ? 'Adding…' : 'Add product'} <span>↗</span></button>
+    </form>
+  );
+}
+
+export function EditProductForm({ product }: { product: Product }) {
+  const { state: s, pending, onSubmit } = useFormAction(editProduct);
+  return (
+    <form onSubmit={onSubmit} className="admin-form">
+      <input type="hidden" name="id" value={product.id} />
+      <label>Product name<input name="name" required defaultValue={product.name} /></label>
+      <label>Category<select name="type" defaultValue={product.type}>{PRODUCT_TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
+      <label>Price in ₹<input name="price" type="number" required min={1} step={1} defaultValue={product.price} /></label>
+      <label>Color<input name="color" required defaultValue={product.color} /></label>
+      <label>Badge (optional)<input name="badge" maxLength={20} defaultValue={product.badge} /></label>
+      <label>Age group<select name="ageGroup" defaultValue={product.ageGroup}>{AGE_GROUPS.map((t) => <option key={t}>{t}</option>)}</select></label>
+      <label>Frame size<select name="frameSize" defaultValue={product.frameSize}>{FRAME_SIZES.map((t) => <option key={t}>{t}</option>)}</select></label>
+      <label>Image URLs (one per line, up to 5)<textarea name="images" required defaultValue={product.images.join('\n')} /></label>
+      <label>Description<textarea name="desc" maxLength={600} defaultValue={product.desc} /></label>
+      <Msg s={s} />
+      <button className="button dark" disabled={pending}>{pending ? 'Saving…' : 'Save changes'} <span>↗</span></button>
     </form>
   );
 }

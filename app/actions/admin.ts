@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath, updateTag } from 'next/cache';
 import { adminPasswordMatches, endSession, getSession, startSession, throttle } from '@/lib/auth';
-import { answerService, archiveProduct, createProduct, setHelpline, updateOrderStatus } from '@/lib/repo';
+import { answerService, archiveProduct, createProduct, setHelpline, updateOrderStatus, updateProduct } from '@/lib/repo';
 import { firstError, helplineSchema, orderUpdateSchema, productSchema, serviceAnswerSchema } from '@/lib/validation';
 import type { FormState } from './customer';
 
@@ -36,6 +36,18 @@ export async function addProduct(_: FormState, fd: FormData): Promise<FormState>
   updateTag('products');
   revalidatePath('/admin/products');
   return { ok: 'Product added.' };
+}
+
+export async function editProduct(_: FormState, fd: FormData): Promise<FormState> {
+  await assertAdmin();
+  const id = String(fd.get('id') || '');
+  const parsed = productSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const ok = await updateProduct(id, { ...parsed.data, badge: parsed.data.badge || 'NEW IN', desc: parsed.data.desc || 'A beautiful new frame.' });
+  if (!ok) return { error: 'Product not found.' };
+  updateTag('products');
+  revalidatePath('/admin/products');
+  return { ok: 'Product updated.' };
 }
 
 export async function deleteProduct(fd: FormData) {
