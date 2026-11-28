@@ -1,0 +1,14 @@
+# Netlify reads this file on every push. Build settings not listed here
+# (build command, Next.js runtime, env vars) still come from the Netlify UI.
+
+[build]
+  # Skip the build when a push changes only docs or tests, so it doesn't
+  # spend a production deploy (15 credits on the Free plan).
+  #
+  # Netlify's rule: exit 0 = "nothing worth building" (skip), exit 1 = build.
+  #  1. Same commit as the last build (manual "Trigger deploy", "Clear cache
+  #     and deploy", or first build) -> always build. Without this guard, the
+  #     diff below would be empty and those deploys would be skipped.
+  #  2. Otherwise build only if something changed outside the excluded paths.
+  #     If git can't find the old commit, git diff fails (non-zero) -> build.
+  ignore = "if [ \"$CACHED_COMMIT_REF\" = \"$COMMIT_REF\" ]; then exit 1; fi; git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)*.md' ':(exclude)tests' ':(exclude)vitest.config.mts' ':(exclude).env.example'"
